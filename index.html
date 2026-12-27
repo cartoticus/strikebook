@@ -165,8 +165,21 @@
   .booth{
     margin:10px 16px 0;padding:9px 12px;border-radius:10px;
     background:var(--navy-2);border:1.5px solid rgba(245,239,224,.14);
-    display:flex;align-items:center;gap:10px;min-height:44px;
+    display:flex;align-items:center;gap:10px;min-height:44px;position:relative;
   }
+  /* Nickname pop-up: drops over the announcer strip only, never the rack, and never takes a tap */
+  .nickPop{
+    position:absolute;left:-1.5px;right:-1.5px;bottom:-1.5px;min-height:calc(100% + 3px);z-index:20;
+    display:flex;align-items:center;gap:11px;padding:8px 13px;border-radius:10px;
+    background:var(--cream);color:var(--ink);pointer-events:none;opacity:0;visibility:hidden;
+    box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(34,27,18,.15);
+  }
+  .nickPop.show{visibility:visible;animation:nickIn 5s ease forwards}
+  .nickPop .ni{font-size:27px;line-height:1;flex:0 0 auto}
+  .nickPop .nk{font-size:9.5px;font-weight:700;letter-spacing:1.2px;color:rgba(34,27,18,.6);text-transform:uppercase}
+  .nickPop .nn{font-family:'Bowlby One SC',cursive;font-size:17px;line-height:1.15}
+  .nickPop .nd{font-size:13px;font-weight:600;line-height:1.25}
+  @keyframes nickIn{0%{opacity:0;transform:translateY(8px)}6%,92%{opacity:1;transform:none}100%{opacity:0;transform:none}}
   .onair{
     flex:0 0 auto;display:flex;align-items:center;gap:6px;
     font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--red);
@@ -960,6 +973,7 @@
   <span class="onair"><i></i>ON AIR</span>
   <span id="callText">Lace up — first ball of the game.</span>
   <svg id="boothRack" viewBox="0 0 120 104" style="display:none"></svg>
+  <div class="nickPop" id="nickPop" role="status"></div>
 </div>
 
 <div class="prompt" id="promptEl"></div>
@@ -1004,6 +1018,14 @@
     <div class="seg" id="saveSeg">
       <button data-save="ANALYTICS" class="on">Full analytics</button>
       <button data-save="SUMMARY_ONLY">Summary only</button>
+    </div>
+  </div>
+  <div class="saveRow">
+    <span>Nicknames</span>
+    <div class="seg" id="nickSeg">
+      <button data-nick="off">Off</button>
+      <button data-nick="youth">Youth</button>
+      <button data-nick="all">All</button>
     </div>
   </div>
 </div>
@@ -1197,6 +1219,9 @@
         <ol class="htSteps"><li>Tap <b>🏁 Finish session — save to history</b>. This permanently banks everything and returns you to the menu.</li></ol></div>
       <div class="htTask"><div class="htTaskName">Reset a session (discard, don't save)</div>
         <ol class="htSteps"><li>Tap <b>Reset</b> in the header, then confirm. Use <b>Finish</b> instead if you want to keep the scores.</li></ol></div>
+
+      <div class="htTask"><div class="htTaskName">Turn nickname pop-ups on or off</div>
+        <ol class="htSteps"><li>Scroll to <b>Nicknames</b> at the bottom of the scoring screen and pick <b>Off</b>, <b>Youth</b>, or <b>All</b>.</li></ol></div>
 
       <h4>Baker mode</h4>
       <div class="htTask"><div class="htTaskName">Start a Baker game</div>
@@ -1434,6 +1459,7 @@
       <p><b>Pin rack mode</b> (default): tap the pins <b>left standing</b> after each ball, then hit the big count button. Tap nothing = strike. This mode feeds all leave/spare analytics.<br>
       <b>Keypad mode</b>: faster, counts only — those frames score perfectly but can't appear in the practice rack or spare ledger.<br>
       <b>F</b> records a foul (scores zero, full rack respotted per rule). <b>MISS</b> records a ball that knocked nothing down (scores zero, shown as –) in one tap. To correct a ball, press and hold its frame (see <i>Fixing a mistake</i> below). The announcer and share cards run themselves.<br><br>
+      <b>Nicknames:</b> when a bowler's game fits one of 16 joke nicknames, a card pops up over the announcer strip for about five seconds, then clears itself. It waits until the frame is finished and never blocks a tap. Each nickname comes up once per bowler per session, twice a game at most, and never in Baker mode. Eject Button, GPS and Roomba need pin rack mode, since they depend on which pins were left. The <b>Nicknames</b> switch at the bottom of the scoring screen has <b>Off</b>, <b>Youth</b> (default: skips Credit Card and PayPal, the bar-tab and side-pot jokes) and <b>All</b>. Nicknames courtesy of SND Bowling.<br><br>
       <b>Turn order:</b> once 2 or more bowlers are selected on the setup screen, a <b>TURN ORDER</b> list appears — drag a name by its ☰ handle to change who bowls first, second, and so on. This sets both the normal rotation and, for Baker sessions, the frame-by-frame throwing order.<br><br>
       <b>Reordering mid-game:</b> a <b>⇅ Reorder turns</b> button sits above the scoresheet any time 2+ bowlers are in the session — a late arrival, a kid who needs a break, anything. Drag to reorder the same way. Whoever is mid-frame right now keeps their turn; the new order takes over starting with the next bowler up. In Baker mode, any frame that's already been thrown keeps the bowler it was thrown by, permanently — reordering only changes who's next, never who threw what.<br><br>
       <b>Fixing a mistake:</b> press and hold any frame on the live sheet — even one from several frames back — to re-enter it. Every score from that point forward recalculates automatically, and wherever the bowler currently is in the game is completely undisturbed. The editor opens on the same <b>pin rack</b> used for live scoring, so tapping the exact pins left standing keeps that frame's leave detail fully accurate in the practice rack and spare ledger. There's also a <b>🔢 Quick numbers</b> toggle for when you just need the score fixed fast and don't care about pin detail for that one frame.<br><br>
@@ -1870,9 +1896,10 @@
 
   // Bump this whenever a new version is deployed — shown on the start screen and
   // in the Owner's Manual so anyone can confirm which build they're running.
-  const APP_VERSION = '1.26.0';  // Single source of truth for the version history: renders BOTH the manual's
+  const APP_VERSION = '1.27.0';  // Single source of truth for the version history: renders BOTH the manual's
   // section 12 and the "what's new" overlay shown after an update.
   const CHANGELOG = [
+    {v:'1.27.0', d:"Bowling nicknames \u2014 earn one and a card pops up over the announcer strip for a few seconds. Three spares in a row? You're Leftovers. Keep leaving the 10-pin? Eject Button. There are 16 to find. They only appear after a frame is finished, never between balls, and never cover the pins. The Nicknames switch under Session detail has Off, Youth (the default, which leaves out the bar-tab and side-pot jokes) and All. Nicknames courtesy of SND Bowling."},
     {v:'1.26.0', d:"A little encouragement — the series recap now has a quote card (bowling wisdom picked to fit how the night went: a big game, a rough one, or just a good night with friends), and the announcer's opening screen sometimes borrows one too. It only shows up on the recap and the opening screen, never mid-game, and it won't repeat the same line twice in a row."},
     {v:'1.25.0', d:"Cloud sync is now invite-only while it's being tried out \u2014 making a new sync ID needs the coach's admin passcode, which is checked by the sync server and never stored in the app. Devices joining with an existing ID don't need it. The coach can open sync up to everyone later from the sync server's settings, with no app update needed."},
     {v:'1.24.0', d:"Optional cloud sync \u2014 keep the same saved history and leagues on more than one device. It's off and out of sight until it's set up (menu \u2192 backup status \u2192 Cloud sync at the bottom). Each person gets a private sync ID; everything is locked with that ID on the phone before it's sent, so the sync server only ever holds scrambled data with no names on it. Once on, a \u2601 Sync now button and status line appear in History, and syncing also happens on its own after every change and whenever the app opens. Scoring works exactly the same offline."},
@@ -1979,6 +2006,7 @@
         name: String(b.name||'Bowler'),
         bid: b.bid || genBid(),
         frames: migrateFrames(b.frames),
+        nick: b.nick && Array.isArray(b.nick.seen) ? b.nick : null,
         past: Array.isArray(b.past)
           ? b.past.map(p => typeof p === 'number'
               ? {total:p, frames:null}
@@ -2535,6 +2563,124 @@
   }
   let recapQuote = {key:'', q:null};  // openRecap re-runs on re-render \u2014 keep the same quote for the same recap
 
+  /* ---------- nicknames: a joke card when a bowler's game earns one ----------
+     Checked only when a frame is finished, so nothing pops up between ball 1 and ball 2.
+     Each nickname lands once per bowler per session, at most twice a game, 3+ frames apart
+     (a finished game skips the spacing). b.nick lives on the live bowler only: newBowler()
+     starts clean every session, and it is never copied into saved history.
+     adult:true = bar/betting jokes, shown only when the switch is on All. */
+  const NICKNAMES = {
+    paypal:   {i:'💸', n:'PayPal', d:'Gets in all the side pots and never wins.', adult:true},
+    usps:     {i:'📬', n:'USPS', d:"Never know when they'll deliver."},
+    gps:      {i:'📍', n:'GPS', d:'Constantly recalculating after missing the pocket.'},
+    raindrop: {i:'💧', n:'Rain Drop', d:'Always ends up in the gutter.'},
+    houdini:  {i:'🎩', n:'Houdini', d:'Disappears when it matters most.'},
+    trophy:   {i:'🏆', n:'Participation Trophy', d:'Just happy to be here.'},
+    credit:   {i:'💳', n:'Credit Card', d:'Bar tab is higher than their score.', adult:true},
+    tax:      {i:'🧾', n:'Tax Return', d:'Looks promising until you actually do the math.'},
+    weather:  {i:'⛅', n:'Weather Man', d:'Never knows where the ball is going.'},
+    leftovers:{i:'🥡', n:'Leftovers', d:'Always good a second time.'},
+    netflix:  {i:'🍿', n:'Netflix', d:'Specializes in open frames.'},
+    roomba:   {i:'🤖', n:'Roomba', d:'Hits everything except the pocket.'},
+    smoke:    {i:'🚨', n:'Smoke Alarm', d:'Makes a lot of noise but never puts out a fire.'},
+    oscar:    {i:'🌭', n:'Oscar Mayer', d:'Always making a Bologna move.'},
+    eject:    {i:'⏏️', n:'Eject Button', d:'Always finds a way to leave the 10-pin.'},
+    pencil:   {i:'✏️', n:'Mechanical Pencil', d:'Breaks under pressure.'}
+  };
+  const NICK_KEY = 'strikebook_nicknames';
+  let nickMode = 'youth';            // 'off' | 'youth' | 'all'
+  try{ const m = localStorage.getItem(NICK_KEY); if (m === 'off' || m === 'all') nickMode = m; }catch(e){}
+
+  // Every nickname the just-finished frame qualifies for, best fit first.
+  function nicknamesEarned(b, fi){
+    const fr = b.frames, out = [];
+    const strike = i => i >= 0 && isStrikeFrame(fr[i]);
+    const spare  = i => i >= 0 && isSpareFrame(i, fr[i]);
+    const open   = i => i >= 0 && !strike(i) && !spare(i);
+    const upTo = [];
+    for (let i=0; i<=fi; i++) upTo.push(i);
+    const count = test => upTo.filter(test).length;
+    const gutter = i => fr[i][0].p === 0 && !fr[i][0].f;
+    // these two need pin-by-pin data, so they stay quiet for keypad-scored frames
+    const missedHead = i => fr[i][0].p > 0 && !!fr[i][0].s && fr[i][0].s.includes(1);
+    const tenPin = i => !!fr[i][0].s && fr[i][0].s.length === 1 && fr[i][0].s[0] === 10;
+
+    if (fi === 9){
+      const total = liveTotal(b);
+      if (open(9) && !open(8) && !open(7) && !open(6)) out.push('houdini');
+      if (!open(0) && !open(1) && !open(2) && total < 140) out.push('tax');
+      if (total < 80) out.push('trophy');
+      else if (total < 100) out.push('credit');
+    }
+    if (open(fi) && strike(fi-1) && strike(fi-2) && strike(fi-3)) out.push('pencil');
+    if (fr[fi].some(r => r.f)) out.push('oscar');
+    if (gutter(fi) && count(gutter) >= 2) out.push('raindrop');
+    if (strike(fi) && open(fi-1) && open(fi-2)) out.push('usps');
+    if (tenPin(fi) && count(tenPin) >= 2) out.push('eject');
+    if (spare(fi) && spare(fi-1) && spare(fi-2)) out.push('leftovers');
+    if (missedHead(fi) && count(missedHead) >= 4) out.push('roomba');
+    if (missedHead(fi) && fi > 0 && missedHead(fi-1)) out.push('gps');
+    const fizzle = i => open(i) && strike(i-1);
+    if (fizzle(fi) && count(fizzle) >= 2) out.push('smoke');
+    if (open(fi) && open(fi-1) && open(fi-2)) out.push('netflix');
+    if (fi >= 2){
+      const last3 = [fi-2, fi-1, fi].map(i => fr[i][0]);
+      const pins = last3.map(r => r.p);
+      if (!last3.some(r => r.f) && Math.max(...pins) - Math.min(...pins) >= 7) out.push('weather');
+    }
+    return out;
+  }
+  // PayPal: three or more games in, everyone finished, and never the top score in any of them.
+  function winlessBowler(){
+    if (bowlers.length < 2 || !allDone()) return null;
+    const n = Math.max(...bowlers.map(b => b.past.length));
+    if (n < 2) return null;
+    const field = bowlers.filter(b => b.past.length === n);   // late arrivals sit this one out
+    if (field.length < 2) return null;
+    const cards = field.map(b => b.past.map(p => p.total).concat(liveTotal(b)));
+    const tops = cards[0].map((_, g) => Math.max(...cards.map(c => c[g])));
+    return field.filter((b, k) => cards[k].every((t, g) => t < tops[g]))
+                .sort((a, c) => seriesTotal(a) - seriesTotal(c))[0] || null;
+  }
+  function giveNickname(b, ids, fi){
+    const log = b.nick || (b.nick = {seen:[], game:0, inGame:0, fi:-9});
+    if (log.game !== gameNum){ log.game = gameNum; log.inGame = 0; log.fi = -9; }
+    if (log.inGame >= 2 || (fi < 9 && fi - log.fi < 3)) return false;
+    const id = ids.find(k => log.seen.indexOf(k) < 0 && (nickMode === 'all' || !NICKNAMES[k].adult));
+    if (!id) return false;
+    log.seen.push(id); log.inGame++; log.fi = fi;
+    showNickname(b.name, NICKNAMES[id]);
+    return true;
+  }
+  function checkNickname(b, fi){
+    if (nickMode === 'off' || bakerActive()) return;          // a Baker sheet belongs to the whole team
+    const winless = fi === 9 ? winlessBowler() : null;
+    if (winless && giveNickname(winless, ['paypal'], fi)) return;
+    giveNickname(b, nicknamesEarned(b, fi), fi);
+  }
+  const nickPopEl = document.getElementById('nickPop');
+  let nickTimer;
+  function hideNickname(){ clearTimeout(nickTimer); nickPopEl.classList.remove('show'); }
+  function showNickname(name, k){
+    hideNickname();
+    nickTimer = setTimeout(()=>{                              // let STRIKE!/SPARE!/FOUL! have its moment
+      nickPopEl.innerHTML = `<span class="ni">${k.i}</span><div><div class="nk">${esc(name)}'s new nickname</div>` +
+        `<div class="nn">${esc(k.n)}</div><div class="nd">${esc(k.d)}</div></div>`;
+      nickPopEl.classList.add('show');
+      nickTimer = setTimeout(hideNickname, 5000);
+    }, 900);
+  }
+  function paintNickSeg(){
+    document.querySelectorAll('#nickSeg button').forEach(x=>x.classList.toggle('on', x.dataset.nick===nickMode));
+  }
+  document.querySelectorAll('#nickSeg button').forEach(btn=>btn.onclick = ()=>{
+    nickMode = btn.dataset.nick;
+    try{ localStorage.setItem(NICK_KEY, nickMode); }catch(e){}
+    if (nickMode === 'off') hideNickname();
+    paintNickSeg();
+  });
+  paintNickSeg();
+
   /* ---------- input rules ---------- */
   // returns {fi, max, special:'X'|'/'} for the active bowler's next roll.
   // Note: a foul scores 0 pins, so after a foul on ball 1 the max is 10-0 = 10 —
@@ -2585,7 +2731,7 @@
       const champ = bowlers.reduce((a,c)=> liveTotal(c) > liveTotal(a) ? c : a);
       lastCall = `Final horn! ${champ.name} takes it with ${liveTotal(champ)}!`;
     }
-    if (frameComplete(ctx.fi, b.frames[ctx.fi])) advanceBowler();
+    if (frameComplete(ctx.fi, b.frames[ctx.fi])){ checkNickname(b, ctx.fi); advanceBowler(); }
     render();
   }
   function advanceBowler(){
